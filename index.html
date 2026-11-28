@@ -231,13 +231,43 @@
       background: #f472b6;
       border: 2px solid var(--surface);
     }
+
+    html.consent-required #consentModal {
+      display: flex;
+    }
+
+    html.consent-required main {
+      visibility: hidden;
+    }
   </style>
   <script>
     const savedTheme = localStorage.getItem('y2k_theme_preference');
     document.documentElement.classList.toggle('dark-mode', savedTheme === 'dark');
+    document.documentElement.classList.toggle(
+      'consent-required',
+      localStorage.getItem('y2k_informed_consent') !== 'accepted'
+    );
   </script>
 </head>
 <body class="min-h-screen text-fuchsia-950 flex flex-col justify-between relative overflow-x-hidden selection:bg-pink-500 selection:text-white pb-12">
+
+  <!-- Informed consent / privacy notice -->
+  <div id="consentModal" class="hidden fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="win98-window max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6">
+      <h2 id="consentTitle" class="text-xl sm:text-2xl font-black text-fuchsia-900 mb-3">學生與家長知情同意書</h2>
+      <div class="space-y-3 text-sm text-fuchsia-950 leading-relaxed">
+        <p>歡迎使用 VocVibe。使用本遊戲代表您已了解：本服務僅蒐集匿名學習軌跡與錯誤紀錄，用於改善英文字彙學習與題庫品質。</p>
+        <div class="win98-inward bg-pink-50 p-3">
+          <p class="font-bold mb-1">本遊戲不蒐集或傳送：</p>
+          <p>真實姓名、學號、電子郵件、班級、密碼、精確位置或其他可直接識別個人的資料。</p>
+        </div>
+        <p>每位參與者會於本裝置自動產生隨機匿名代碼（例如 <b>VV-8A92B</b>）。代碼僅用於區分學習紀錄，不具備識別個人身分的意圖。</p>
+        <p>遊戲可能記錄模式、級別、作答結果、使用提示、錯題、回報類型與時間戳記；資料僅在您同意後傳送至指定 Google 試算表或此瀏覽器的本機儲存空間。</p>
+        <p class="text-xs text-fuchsia-800">本頁依台灣《個人資料保護法》及民法未成年人保護精神進行資料最小化與知情設計。未成年學生請與家長共同閱讀；同意可於清除瀏覽器資料後撤回，撤回前已回傳的紀錄無法再由前端辨識個人。</p>
+      </div>
+      <button id="consentAcceptBtn" type="button" class="primary-action win98-btn w-full mt-5 py-3" onclick="app.acceptConsent()">學生與家長皆已閱讀並同意</button>
+    </div>
+  </div>
 
   <!-- Top Retro OS Window Container -->
   <main class="w-full max-w-5xl mx-auto p-3 sm:p-6 z-10 flex-1 flex flex-col justify-center">
@@ -281,10 +311,10 @@
           
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <h1 class="text-2xl sm:text-3xl font-black text-fuchsia-950">學測英文字彙挑戰</h1>
-            <label for="studentNameInput" class="flex items-center gap-2 text-xs sm:text-sm font-bold text-fuchsia-900">
-              姓名／座號（選填）
-              <input type="text" id="studentNameInput" placeholder="例如：30105 王小明" class="win98-inward w-48 max-w-full px-3 py-2 bg-white text-sm text-fuchsia-950 outline-none">
-            </label>
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-fuchsia-900">
+              匿名參與者代碼
+              <span id="participantCodeDisplay" class="win98-inward px-3 py-2 bg-white text-sm font-mono text-fuchsia-950">尚未產生</span>
+            </div>
           </div>
 
           <section aria-labelledby="modeSelectionHeading" class="space-y-2">
@@ -331,7 +361,7 @@
             <div class="text-sm font-bold text-fuchsia-900 flex items-center justify-between">
               <span>選擇詞彙級別</span>
               <div class="flex items-center gap-3">
-                <button onclick="app.showDictionaryModal()" class="text-pink-600 hover:underline text-[11px] font-bold">
+                <button onclick="app.showDictionaryModal()" class="text-pink5855-600 hover:underline text-[11px] font-bold">
                   🔍 單字總覽
                 </button>
                 <button onclick="app.showFavoritesModal()" class="text-amber-700 hover:underline text-[11px] font-bold">
@@ -480,6 +510,9 @@
               <button id="favoriteQuestionBtn" onclick="app.toggleFavoriteQuestion()" type="button" class="win98-btn px-3 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100" title="收藏這道題目">
                 <i class="far fa-star mr-1" aria-hidden="true"></i><span>加入收藏</span>
               </button>
+              <button id="reportAiIssueBtn" onclick="app.openAiIssueMenu()" type="button" class="win98-btn px-3 py-2 text-xs font-bold text-rose-800 bg-rose-50 hover:bg-rose-100" title="回報例句或 AI 解析問題">
+                ⚠ 回報例句問題
+              </button>
               <div id="advanceQuestionButtonContainer" class="hidden">
                 <button onclick="app.nextQuestion()" type="button" class="win98-btn px-4 py-2 text-xs font-bold text-fuchsia-950 bg-pink-200 hover:bg-pink-300">
                   下一題 <span aria-hidden="true">▶</span>
@@ -507,6 +540,23 @@
             <!-- Instant Feedback Banner -->
             <div id="feedbackBox" class="absolute inset-x-0 bottom-0 py-1.5 text-center text-xs sm:text-sm font-black opacity-0 transition-all duration-200 pointer-events-none border-t">
             </div>
+          </div>
+        </div>
+
+        <div id="aiIssueModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="aiIssueTitle">
+          <div class="win98-window max-w-md w-full p-5">
+            <div class="flex justify-between items-center border-b border-rose-200 pb-2 mb-3">
+              <h3 id="aiIssueTitle" class="text-base font-black text-rose-800">回報例句／AI 解析問題</h3>
+              <button onclick="app.closeAiIssueMenu()" class="text-gray-400 hover:text-black font-bold text-2xl leading-none" aria-label="關閉回報視窗">&times;</button>
+            </div>
+            <p class="text-xs text-fuchsia-800 mb-3">請勾選問題類型；不會傳送姓名、學號、Email 或任何可識別個人身分欄位。</p>
+            <div id="aiIssueOptions" class="space-y-2 text-sm">
+              <label class="win98-inward flex items-center gap-2 p-2 bg-white"><input type="checkbox" value="拼字/文法錯誤"> 拼字/文法錯誤</label>
+              <label class="win98-inward flex items-center gap-2 p-2 bg-white"><input type="checkbox" value="語意不自然/超綱"> 語意不自然/超綱</label>
+              <label class="win98-inward flex items-center gap-2 p-2 bg-white"><input type="checkbox" value="文化偏誤/刻板印象"> 文化偏誤/刻板印象</label>
+              <label class="win98-inward flex items-center gap-2 p-2 bg-white"><input type="checkbox" value="提示無幫助"> 提示無幫助</label>
+            </div>
+            <button type="button" onclick="app.submitAiIssue()" class="primary-action win98-btn w-full mt-4 py-2 text-sm">送出匿名回報</button>
           </div>
         </div>
 
@@ -6883,7 +6933,7 @@ VOCABULARY_DATABASE.forEach(item => {
 <script>
 
 // 填入你在 Google Apps Script 部署取得的 Web 應用程式網址 🔗
-const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxqs8kGeD7ED0qhgmCdKfbg9tav0VKiUREC4vLcCOw7qzJLT-r8L1FPyjXPJY8nkV-hpA/exec";
+const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwO_h9sd3ZLy18FX2MzeWDT3sMGeF5V1PI3S7IAX-EYPYRxdryshfUIVjd3nIp9u3VD-A/exec";
 
 function loadCollocationDatabase() {
   return new Promise((resolve, reject) => {
@@ -6943,9 +6993,9 @@ class Y2KSpellingBeeApp {
 
   constructor() {
     this.mode = 'choice'; // 預設學測選擇題模式
+    this.participantId = null;
     this.selectedLevel = 'all';
     this.soundEnabled = true;
-    this.studentName = "";
     this.answerLog = [];
     
     // 遊戲運行狀態
@@ -6979,6 +7029,13 @@ class Y2KSpellingBeeApp {
   }
 
   init() {
+    this.participantId = localStorage.getItem('y2k_participant_id') || null;
+    if (this.isConsentAccepted()) {
+      document.getElementById('consentModal').classList.add('hidden');
+    } else {
+      document.getElementById('consentModal').classList.remove('hidden');
+    }
+    this.updateParticipantDisplay();
     this.updateWrongBadge();
     this.updateFavoritesBadge();
     const dictionaryList = document.getElementById('dictionaryList');
@@ -6987,6 +7044,37 @@ class Y2KSpellingBeeApp {
         this.renderNextDictionaryPage();
       }
     }, { passive: true });
+  }
+
+  isConsentAccepted() {
+    return localStorage.getItem('y2k_informed_consent') === 'accepted';
+  }
+
+  generateParticipantId() {
+    const bytes = new Uint8Array(3);
+    if (window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    const token = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+    return `VV-${token.slice(0, 5)}`;
+  }
+
+  acceptConsent() {
+    const participantId = localStorage.getItem('y2k_participant_id') || this.generateParticipantId();
+    localStorage.setItem('y2k_informed_consent', 'accepted');
+    localStorage.setItem('y2k_consent_timestamp', new Date().toISOString());
+    localStorage.setItem('y2k_participant_id', participantId);
+    this.participantId = participantId;
+    this.updateParticipantDisplay();
+    document.documentElement.classList.remove('consent-required');
+    document.getElementById('consentModal').classList.add('hidden');
+  }
+
+  updateParticipantDisplay() {
+    const display = document.getElementById('participantCodeDisplay');
+    if (display) display.textContent = this.participantId || '尚未產生';
   }
 
   // --- SRS 資料讀寫與排程演算法 ---
@@ -7088,19 +7176,25 @@ class Y2KSpellingBeeApp {
 
   // --- 遊戲開始流程 ---
   async startGame() {
+    if (!this.isConsentAccepted()) {
+      document.getElementById('consentModal').classList.remove('hidden');
+      return;
+    }
     if (this.isStartingGame) return;
     this.isStartingGame = true;
-    const startButtons = document.querySelectorAll('button[onclick="app.startGame()"]');
-    startButtons.forEach(button => { button.disabled = true; });
+    const startButtons = Array.from(document.querySelectorAll('button[onclick="app.startGame()"]'));
+    const originalLabels = startButtons.map(button => button.innerHTML);
+    startButtons.forEach(button => {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.innerHTML = '<span>題庫載入中...</span>';
+    });
 
     try {
-      const nameInput = document.getElementById('studentNameInput');
-      const nameVal = nameInput ? nameInput.value.trim() : "";
-
-      this.studentName = nameVal;
       this.playSfx('click');
 
-      if (this.mode === 'collocation') this.refreshCollocationDatabase();
+      // 搭配詞題庫於背景更新，不讓遠端題庫的網路等待卡住開始按鈕。
+      if (this.mode === 'collocation') void this.refreshCollocationDatabase();
 
       // 搭配詞模式使用試算表題庫；其他模式維持原本的每日 20 題 SRS 佇列。
       this.dailyQueue = this.mode === 'collocation'
@@ -7132,9 +7226,18 @@ class Y2KSpellingBeeApp {
 
       this.updateTimerDisplay();
       this.nextQuestion();
+    } catch (error) {
+      console.error('開始遊戲失敗：', error);
+      this.showScreen('home');
+      alert('題目載入失敗，請重新整理頁面後再試一次。');
+      clearInterval(this.timerInterval);
     } finally {
       this.isStartingGame = false;
-      startButtons.forEach(button => { button.disabled = false; });
+      startButtons.forEach((button, index) => {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.innerHTML = originalLabels[index] || '<span>開始 5 分鐘挑戰</span>';
+      });
     }
   }
 
@@ -7173,7 +7276,7 @@ class Y2KSpellingBeeApp {
 
     this.currentQuestion = this.dailyQueue[this.queueIndex++];
     this.updateFavoriteButton();
-
+    this.updateIssueReportButton();
     document.getElementById('wordLevelTag').textContent = `Level ${this.currentQuestion.level}`;
     document.getElementById('wordPosTag').textContent = `[${this.currentQuestion.pos}]`;
 
@@ -7396,8 +7499,7 @@ class Y2KSpellingBeeApp {
     // 背景默默發送資料至 Google Sheets 🚀
     this.sendProgressToGoogleSheet({
       timestamp: new Date().toISOString(),
-      studentName: this.studentName || '未填姓名',
-      studentClass: document.getElementById('studentClassInput')?.value?.trim() || '未填班級',
+      participantId: this.participantId,
       mode: this.mode,
       selectedLevel: this.selectedLevel,
       score: this.score,
@@ -7411,6 +7513,84 @@ class Y2KSpellingBeeApp {
     });
 
     this.showScreen('summary');
+  }
+
+  openAiIssueMenu() {
+    if (!this.currentQuestion) return;
+    document.querySelectorAll('#aiIssueOptions input').forEach(input => { input.checked = false; });
+    document.getElementById('aiIssueModal').classList.remove('hidden');
+  }
+
+  closeAiIssueMenu() {
+    document.getElementById('aiIssueModal').classList.add('hidden');
+  }
+
+  submitAiIssue() {
+    if (!this.currentQuestion) return;
+    const issueTypes = [...document.querySelectorAll('#aiIssueOptions input:checked')]
+      .map(input => input.value);
+    if (!issueTypes.length) {
+      alert('請至少選擇一個問題類型。');
+      return;
+    }
+
+    const payload = {
+      participantId: this.participantId,
+      wordId: this.currentQuestion.word,
+      issueTypes,
+      timestamp: new Date().toISOString(),
+      reportType: 'ai_issue'
+    };
+
+    console.log('AI Issue Report Payload:', JSON.stringify(payload));
+    this.markCurrentIssueReported();
+    this.sendAiIssueToGoogleSheet(payload);
+    this.closeAiIssueMenu();
+  }
+
+  markCurrentIssueReported() {
+    if (!this.currentQuestion) return;
+    const key = this.getFavoriteKey();
+    const reported = this.loadReportedIssues();
+    if (!reported.includes(key)) reported.push(key);
+    localStorage.setItem('y2k_reported_ai_issues', JSON.stringify(reported));
+    const button = document.getElementById('reportAiIssueBtn');
+    button.textContent = '✓ 已回報例句問題';
+    button.classList.add('!bg-emerald-100', '!text-emerald-800');
+  }
+
+  loadReportedIssues() {
+    try {
+      const reported = JSON.parse(localStorage.getItem('y2k_reported_ai_issues') || '[]');
+      return Array.isArray(reported) ? reported : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  updateIssueReportButton() {
+    const button = document.getElementById('reportAiIssueBtn');
+    if (!button || !this.currentQuestion) return;
+    const reported = this.loadReportedIssues().includes(this.getFavoriteKey());
+    button.textContent = reported ? '✓ 已回報例句問題' : '⚠ 回報例句問題';
+    button.classList.toggle('!bg-emerald-100', reported);
+    button.classList.toggle('!text-emerald-800', reported);
+    if (!reported) {
+      button.classList.remove('!bg-emerald-100', '!text-emerald-800');
+    }
+  }
+
+  sendAiIssueToGoogleSheet(payload) {
+    if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("YOUR_GAS_WEB_APP_URL_HERE")) {
+      console.warn('尚未設定 Google Apps Script Web App URL。');
+      return;
+    }
+    fetch(GAS_WEB_APP_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(payload)
+    }).catch(error => console.error('AI 例句回報失敗：', error));
   }
 
   sendProgressToGoogleSheet(payload) {
@@ -7534,6 +7714,7 @@ class Y2KSpellingBeeApp {
       document.getElementById('homeScreen').classList.remove('hidden');
     } else if (screenName === 'game') {
       document.getElementById('gameScreen').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'auto' });
     } else if (screenName === 'summary') {
       document.getElementById('summaryScreen').classList.remove('hidden');
     }
