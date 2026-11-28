@@ -239,6 +239,117 @@
     html.consent-required main {
       visibility: hidden;
     }
+
+    @media (max-width: 1023px) {
+      #topBarActions > button {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+      }
+
+      #questionActions > button,
+      #questionActions #advanceQuestionButtonContainer button {
+        min-height: 2.75rem;
+      }
+
+      .lvl-btn,
+      #homeUtilityActions button,
+      .primary-action,
+      #aiIssueOptions label,
+      #aiIssueModal button {
+        min-height: 2.75rem;
+      }
+
+      #spellingForm > div:last-child > button {
+        min-height: 2.75rem;
+      }
+
+      #aiIssueModal > .win98-window {
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+      }
+    }
+
+    @media (max-width: 639px) {
+      #appTitleBar {
+        flex-wrap: wrap;
+        row-gap: 0.375rem;
+      }
+
+      #appBrand,
+      #topBarActions {
+        flex: 1 1 100%;
+      }
+
+      #topBarActions {
+        justify-content: flex-end;
+      }
+
+      #questionMetaTags {
+        flex-wrap: wrap;
+        gap: 0.375rem;
+      }
+
+      #questionMetaBar {
+        align-items: flex-start;
+      }
+
+      #questionProgress {
+        margin-left: auto;
+        white-space: nowrap;
+      }
+
+      #questionActions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #questionActions > button,
+      #questionActions #advanceQuestionButtonContainer button {
+        width: 100%;
+        min-height: 2.75rem;
+        justify-content: center;
+      }
+
+      #questionActions #advanceQuestionButtonContainer {
+        grid-column: 1 / -1;
+      }
+
+      #questionActions > button {
+        order: 2;
+      }
+
+      #questionActions #advanceQuestionButtonContainer {
+        order: 1;
+      }
+    }
+
+    @media (max-width: 639px) and (max-height: 760px) {
+      #appBrand {
+        display: none;
+      }
+
+      #gameScreen > * + * {
+        margin-top: 0.5rem;
+      }
+
+      #questionCard {
+        padding: 0.75rem;
+      }
+
+      #questionTypeBadge {
+        display: none;
+      }
+
+      #choiceGrid {
+        gap: 0.375rem;
+      }
+
+      #choiceGrid .choice-btn {
+        min-height: 2.75rem;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+      }
+    }
   </style>
   <script>
     const savedTheme = localStorage.getItem('y2k_theme_preference');
@@ -276,28 +387,28 @@
     <div class="win98-window overflow-hidden flex flex-col shadow-2xl">
       
       <!-- Window Title Bar -->
-      <div class="y2k-header-gradient px-3 py-1.5 flex items-center justify-between text-white font-bold text-sm select-none border-b border-pink-700">
-        <div class="min-w-0 flex-1 flex items-center space-x-2">
+      <div id="appTitleBar" class="y2k-header-gradient px-3 py-1.5 flex items-center justify-between text-white font-bold text-sm select-none border-b border-pink-700">
+        <div id="appBrand" class="min-w-0 flex-1 flex items-center space-x-2">
           <span class="text-base flex-shrink-0">🌸</span>
           <span class="tracking-wider pixel-font text-base sm:text-lg font-black text-yellow-200 truncate">
             學測英文字彙挑戰
           </span>
         </div>
         <!-- Quick settings and study tools -->
-        <div class="flex flex-shrink-0 items-center space-x-1.5">
+        <div id="topBarActions" class="flex flex-shrink-0 items-center space-x-1.5">
           <button type="button" onclick="app.toggleTheme()" id="themeToggleBtn" class="theme-toggle win98-btn flex items-center justify-center text-fuchsia-900" title="切換深色模式" aria-label="切換深色模式" aria-pressed="false">
             <i class="fas fa-moon" id="themeToggleIcon" aria-hidden="true"></i>
           </button>
-          <button onclick="app.toggleSound()" id="soundToggleBtn" title="音效切換" class="w-6 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold hover:bg-pink-200">
+          <button type="button" onclick="app.toggleSound()" id="soundToggleBtn" title="音效切換" aria-label="音效切換" class="w-6 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold hover:bg-pink-200">
             <i class="fas fa-volume-up text-[10px]" id="soundIcon"></i>
           </button>
-          <button onclick="app.showDictionaryModal()" title="大考單字總覽" class="px-2 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold hover:bg-pink-200">
+          <button type="button" onclick="app.showDictionaryModal()" title="大考單字總覽" aria-label="大考單字總覽" class="px-2 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold hover:bg-pink-200">
             <i class="fas fa-book text-purple-600 mr-1 text-[10px]"></i>
-            <span class="text-[11px]">單字總覽</span>
+            <span class="hidden sm:inline text-[11px]">單字總覽</span>
           </button>
-          <button onclick="app.showReviewModal()" title="智慧錯題本" class="px-1.5 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold hover:bg-pink-200">
+          <button type="button" onclick="app.showReviewModal()" title="智慧錯題本" aria-label="智慧錯題本" class="px-1.5 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold hover:bg-pink-200">
             <i class="fas fa-bookmark text-pink-600 mr-1 text-[10px]"></i>
-            <span class="text-[11px]">錯題(<span id="wrongCountBadge" class="text-rose-600 font-black">0</span>)</span>
+            <span class="hidden sm:inline text-[11px]">錯題(<span id="wrongCountBadge" class="text-rose-600 font-black">0</span>)</span>
           </button>
           <button onclick="app.showHelpModal()" title="遊戲說明" aria-label="遊戲說明" class="w-6 h-6 win98-btn flex items-center justify-center text-xs text-fuchsia-900 font-bold">?</button>
         </div>
@@ -360,8 +471,8 @@
           <div class="space-y-2">
             <div class="text-sm font-bold text-fuchsia-900 flex items-center justify-between">
               <span>選擇詞彙級別</span>
-              <div class="flex items-center gap-3">
-                <button onclick="app.showDictionaryModal()" class="text-pink5855-600 hover:underline text-[11px] font-bold">
+              <div id="homeUtilityActions" class="flex items-center gap-3">
+                <button onclick="app.showDictionaryModal()" class="text-pink-600 hover:underline text-[11px] font-bold">
                   🔍 單字總覽
                 </button>
                 <button onclick="app.showFavoritesModal()" class="text-amber-700 hover:underline text-[11px] font-bold">
@@ -427,8 +538,8 @@
           <div id="questionCard" class="win98-window p-4 sm:p-6 relative bg-white min-h-[320px] flex flex-col justify-between">
             
             <!-- Question Level & Mode Tag Bar -->
-            <div class="flex justify-between items-center pb-2 border-b border-pink-200 text-xs">
-              <div class="flex items-center space-x-2">
+            <div id="questionMetaBar" class="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-pink-200 text-xs">
+              <div id="questionMetaTags" class="flex items-center gap-2">
                 <span id="wordLevelTag" class="px-2 py-0.5 bg-pink-500 text-white font-bold font-mono">
                   Level 1
                 </span>
@@ -439,7 +550,7 @@
                   學測字彙模式
                 </span>
               </div>
-              <div class="text-fuchsia-800 text-xs font-semibold">
+              <div id="questionProgress" class="text-fuchsia-800 text-xs font-semibold">
                 進度：第 <b id="answeredCount" class="text-pink-600 font-mono">0</b> 題
               </div>
             </div>
@@ -506,7 +617,7 @@
               </div>
             </div>
 
-            <div class="w-full max-w-xl mx-auto mt-3 flex items-center justify-between gap-2">
+            <div id="questionActions" class="w-full max-w-xl mx-auto mt-3 flex items-center justify-between gap-2">
               <button id="favoriteQuestionBtn" onclick="app.toggleFavoriteQuestion()" type="button" class="win98-btn px-3 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100" title="收藏這道題目">
                 <i class="far fa-star mr-1" aria-hidden="true"></i><span>加入收藏</span>
               </button>
