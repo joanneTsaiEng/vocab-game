@@ -642,6 +642,16 @@
               </div>
             </div>
 
+            <div id="graduatedHintContainer" class="hidden w-full max-w-xl mx-auto mt-2 text-left" aria-live="polite">
+              <div class="win98-inward bg-amber-50 border border-amber-300 p-2 text-xs text-amber-950">
+                <div class="font-bold">💡 想一想，再看線索</div>
+                <p id="graduatedHintText" class="mt-1 leading-relaxed"></p>
+                <button id="nextGraduatedHintButton" type="button" onclick="app.revealNextQuestionHint()" class="hidden mt-2 underline font-bold text-amber-800 hover:text-amber-950">
+                  再給我一個提示
+                </button>
+              </div>
+            </div>
+
             <div id="solutionNoteButtonContainer" class="hidden text-center py-2">
               <button onclick="app.openSolutionNote()" class="win98-btn px-5 py-2 text-fuchsia-900 font-bold text-xs sm:text-sm transition-transform active:scale-95 flex items-center justify-center mx-auto gap-1.5">
                 <span>💡 解題筆記</span>
@@ -683,24 +693,27 @@
                   🌟 別急著背單字。先看空格前後的主詞、動詞與介系詞，找出語意線索，再用常考搭配語驗證答案。答錯沒關係，現在把線索看懂，下一題就能更有把握。
                 </p>
               </div>
-              <div>
-                <span class="inline-block bg-amber-100 text-amber-900 text-[11px] px-2 py-0.5 rounded font-bold">🔗 常考搭配詞</span>
-                <p id="solutionNoteCollocation" class="mt-1 text-gray-800 text-xs sm:text-sm leading-relaxed"></p>
-              </div>
-              <div>
+              <div id="solutionNoteRootStage">
                 <span class="inline-block bg-blue-100 text-blue-800 text-[11px] px-2 py-0.5 rounded font-bold">🌱 字根與記憶法提示</span>
                 <p id="solutionNoteRoot" class="mt-1 text-gray-700 text-xs sm:text-sm leading-relaxed"></p>
               </div>
-              <div>
+              <div id="solutionNoteRootExplanationStage" class="hidden">
+                <span class="inline-block bg-blue-100 text-blue-800 text-[11px] px-2 py-0.5 rounded font-bold">🧩 字根解析</span>
+                <p id="solutionNoteRootExplanation" class="mt-1 text-gray-700 text-xs sm:text-sm leading-relaxed"></p>
+              </div>
+              <div id="solutionNoteCollocationStage" class="hidden">
+                <span class="inline-block bg-amber-100 text-amber-900 text-[11px] px-2 py-0.5 rounded font-bold">🔗 常考搭配詞</span>
+                <p id="solutionNoteCollocation" class="mt-1 text-gray-800 text-xs sm:text-sm leading-relaxed"></p>
+              </div>
+              <div id="solutionNoteAnswerStage" class="hidden">
                 <span class="inline-block bg-amber-100 text-amber-900 text-[11px] px-2 py-0.5 rounded font-bold">📝 完整克漏字例句</span>
                 <p id="solutionNoteSentence" class="mt-1 text-gray-800 text-xs sm:text-sm leading-relaxed"></p>
-              </div>
-              <div>
                 <span class="inline-block bg-emerald-100 text-emerald-800 text-[11px] px-2 py-0.5 rounded font-bold">🌐 中文翻譯</span>
                 <p id="solutionNoteTranslation" class="mt-1 text-gray-700 text-xs sm:text-sm leading-relaxed"></p>
               </div>
             </div>
-            <button onclick="app.continueAfterSolutionNote()" class="mt-4 w-full py-2 bg-indigo-700 text-white font-bold rounded-xl hover:bg-indigo-800 transition text-sm">我看懂了，繼續挑戰</button>
+            <button id="solutionNoteNextButton" onclick="app.revealNextSolutionNoteStage()" class="mt-4 w-full py-2 bg-indigo-700 text-white font-bold rounded-xl hover:bg-indigo-800 transition text-sm">顯示下一個線索</button>
+            <button id="solutionNoteContinueButton" onclick="app.continueAfterSolutionNote()" class="hidden mt-4 w-full py-2 bg-indigo-700 text-white font-bold rounded-xl hover:bg-indigo-800 transition text-sm">我看懂了，繼續挑戰</button>
           </div>
         </div>
 
@@ -7124,6 +7137,9 @@ class Y2KSpellingBeeApp {
     this.queueIndex = 0;
     this.sessionWrongWords = []; // 本局錯題記錄
     this.questionAnswered = false;
+    this.questionHintTimeout = null;
+    this.questionHintStage = 0;
+    this.solutionNoteStage = 0;
     
     // 本地資料儲存
     this.srsData = this.loadSRSData();
@@ -7371,13 +7387,18 @@ class Y2KSpellingBeeApp {
   }
 
   nextQuestion() {
+    clearTimeout(this.questionHintTimeout);
+    this.questionHintTimeout = null;
     this.questionAnswered = false;
+    this.questionHintStage = 0;
     const solutionButton = document.getElementById('solutionNoteButtonContainer');
     const solutionModal = document.getElementById('solutionNoteModal');
+    const graduatedHint = document.getElementById('graduatedHintContainer');
     document.getElementById('answerReviewContainer').classList.add('hidden');
     document.getElementById('advanceQuestionButtonContainer').classList.add('hidden');
     if (solutionButton) solutionButton.classList.add('hidden');
     if (solutionModal) solutionModal.classList.add('hidden');
+    if (graduatedHint) graduatedHint.classList.add('hidden');
 
     if (this.queueIndex >= this.dailyQueue.length) {
       // 20 題全部作答完畢，直接進入結算
@@ -7461,10 +7482,19 @@ class Y2KSpellingBeeApp {
 
       this.buildMultipleChoiceOptions();
     }
+
+    if (this.mode === 'collocation') {
+      this.questionHintTimeout = setTimeout(() => {
+        if (!this.questionAnswered && this.currentQuestion) this.showFirstQuestionHint();
+      }, 8000);
+    }
   }
 
   // --- 正確與錯誤處理 ---
   onAnswerSuccess(basePoints) {
+    clearTimeout(this.questionHintTimeout);
+    this.questionHintTimeout = null;
+    document.getElementById('nextGraduatedHintButton').classList.add('hidden');
     this.questionAnswered = true;
     this.lockCurrentAnswer();
     this.showAnswerReview(true);
@@ -7496,6 +7526,9 @@ class Y2KSpellingBeeApp {
   }
 
   onAnswerFailure(correctWord) {
+    clearTimeout(this.questionHintTimeout);
+    this.questionHintTimeout = null;
+    document.getElementById('nextGraduatedHintButton').classList.add('hidden');
     this.questionAnswered = true;
     this.lockCurrentAnswer();
     this.showAnswerReview(false, correctWord);
@@ -7563,6 +7596,36 @@ class Y2KSpellingBeeApp {
     document.getElementById('advanceQuestionButtonContainer').classList.remove('hidden');
   }
 
+  getInitialQuestionHint(question) {
+    const rootClue = question.rootClue || '';
+    const rootHint = rootClue.match(/^(.+?)(?:\s*(?:→|➜|->).+)$/);
+    if (rootHint) return `字根／字首線索：${rootHint[1].trim()}。先回到句子中推想可能的意思。`;
+    return `字首提示：${question.word.charAt(0).toUpperCase()}，共 ${question.word.length} 個字母。`;
+  }
+
+  getCharacterQuestionHint(question) {
+    const letters = question.word.toUpperCase();
+    const first = letters.charAt(0);
+    const last = letters.length > 1 ? letters.charAt(letters.length - 1) : first;
+    const middle = letters.length > 2 ? ` ${'_ '.repeat(letters.length - 2).trim()} ` : ' ';
+    return `首尾字母：${first}${middle}${last}（共 ${letters.length} 個字母）。`;
+  }
+
+  showFirstQuestionHint() {
+    if (this.questionAnswered || !this.currentQuestion || this.mode !== 'collocation') return;
+    this.questionHintStage = 1;
+    document.getElementById('graduatedHintText').textContent = this.getInitialQuestionHint(this.currentQuestion);
+    document.getElementById('graduatedHintContainer').classList.remove('hidden');
+    document.getElementById('nextGraduatedHintButton').classList.remove('hidden');
+  }
+
+  revealNextQuestionHint() {
+    if (this.questionAnswered || !this.currentQuestion || this.questionHintStage !== 1) return;
+    this.questionHintStage = 2;
+    document.getElementById('graduatedHintText').textContent = this.getCharacterQuestionHint(this.currentQuestion);
+    document.getElementById('nextGraduatedHintButton').classList.add('hidden');
+  }
+
   openSolutionNote() {
     if (this.mode !== 'collocation' || !this.currentQuestion) return;
     this.playSfx('click');
@@ -7573,9 +7636,41 @@ class Y2KSpellingBeeApp {
       .trim();
     document.getElementById('solutionNoteSentence').textContent = completedSentence;
     document.getElementById('solutionNoteCollocation').textContent = question.collocation || '此單字尚未提供常考搭配詞。';
-    document.getElementById('solutionNoteRoot').textContent = question.rootClue || '回到句子前後文，找出能與周邊詞語自然搭配的答案。';
+    document.getElementById('solutionNoteRoot').textContent = this.getInitialQuestionHint(question);
+    document.getElementById('solutionNoteRootExplanation').textContent = question.rootClue || '回到句子前後文，找出能與周邊詞語自然搭配的答案。';
     document.getElementById('solutionNoteTranslation').textContent = question.translation || question.def;
+    this.solutionNoteStage = 1;
+    document.getElementById('solutionNoteRootStage').classList.remove('hidden');
+    document.getElementById('solutionNoteRootExplanationStage').classList.add('hidden');
+    document.getElementById('solutionNoteCollocationStage').classList.add('hidden');
+    document.getElementById('solutionNoteAnswerStage').classList.add('hidden');
+    document.getElementById('solutionNoteNextButton').textContent = '查看字根解析';
+    document.getElementById('solutionNoteNextButton').classList.remove('hidden');
+    document.getElementById('solutionNoteContinueButton').classList.add('hidden');
     document.getElementById('solutionNoteModal').classList.remove('hidden');
+  }
+
+  revealNextSolutionNoteStage() {
+    if (this.solutionNoteStage === 1) {
+      this.solutionNoteStage = 2;
+      document.getElementById('solutionNoteRootExplanationStage').classList.remove('hidden');
+      document.getElementById('solutionNoteNextButton').textContent = '顯示搭配線索';
+      return;
+    }
+
+    if (this.solutionNoteStage === 2) {
+      this.solutionNoteStage = 3;
+      document.getElementById('solutionNoteCollocationStage').classList.remove('hidden');
+      document.getElementById('solutionNoteNextButton').textContent = '查看完整例句與翻譯';
+      return;
+    }
+
+    if (this.solutionNoteStage === 3) {
+      this.solutionNoteStage = 4;
+      document.getElementById('solutionNoteAnswerStage').classList.remove('hidden');
+      document.getElementById('solutionNoteNextButton').classList.add('hidden');
+      document.getElementById('solutionNoteContinueButton').classList.remove('hidden');
+    }
   }
 
   closeSolutionNote() {
@@ -7985,6 +8080,9 @@ class Y2KSpellingBeeApp {
 
   skipQuestion() {
     if (this.questionAnswered || !this.currentQuestion) return;
+    clearTimeout(this.questionHintTimeout);
+    this.questionHintTimeout = null;
+    document.getElementById('nextGraduatedHintButton').classList.add('hidden');
     this.playSfx('click');
     this.recordAnswer('', false, 'skipped');
     if (this.mode !== 'collocation') this.updateWordSchedule(this.currentQuestion.word, false);
