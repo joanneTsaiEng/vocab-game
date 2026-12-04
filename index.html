@@ -643,7 +643,13 @@
             </div>
 
             <div id="graduatedHintContainer" class="hidden w-full max-w-xl mx-auto mt-2 text-left" aria-live="polite">
-              <div class="win98-inward bg-amber-50 border border-amber-300 p-2 text-xs text-amber-950">
+              <div id="questionHintOffer" class="flex flex-wrap items-center gap-2 text-xs">
+                <button id="revealQuestionHintButton" type="button" onclick="app.showFirstQuestionHint()" class="win98-btn px-3 py-1.5 font-bold text-amber-950 bg-amber-100 hover:bg-amber-200">
+                  💡 需要提示嗎？
+                </button>
+                <span class="font-bold text-amber-900">（使用提示，本題得分將打 5 折）</span>
+              </div>
+              <div id="graduatedHintContent" class="hidden mt-2 win98-inward bg-amber-50 border border-amber-300 p-2 text-xs text-amber-950">
                 <div class="font-bold">💡 想一想，再看線索</div>
                 <p id="graduatedHintText" class="mt-1 leading-relaxed"></p>
                 <button id="nextGraduatedHintButton" type="button" onclick="app.revealNextQuestionHint()" class="hidden mt-2 underline font-bold text-amber-800 hover:text-amber-950">
@@ -7139,6 +7145,8 @@ class Y2KSpellingBeeApp {
     this.questionAnswered = false;
     this.questionHintTimeout = null;
     this.questionHintStage = 0;
+    this.questionStartTime = null;
+    this.hintUsed = false;
     this.solutionNoteStage = 0;
     
     // 本地資料儲存
@@ -7389,16 +7397,22 @@ class Y2KSpellingBeeApp {
   nextQuestion() {
     clearTimeout(this.questionHintTimeout);
     this.questionHintTimeout = null;
+    this.questionStartTime = Date.now();
+    this.hintUsed = false;
     this.questionAnswered = false;
     this.questionHintStage = 0;
     const solutionButton = document.getElementById('solutionNoteButtonContainer');
     const solutionModal = document.getElementById('solutionNoteModal');
     const graduatedHint = document.getElementById('graduatedHintContainer');
+    const graduatedHintContent = document.getElementById('graduatedHintContent');
     document.getElementById('answerReviewContainer').classList.add('hidden');
     document.getElementById('advanceQuestionButtonContainer').classList.add('hidden');
     if (solutionButton) solutionButton.classList.add('hidden');
     if (solutionModal) solutionModal.classList.add('hidden');
     if (graduatedHint) graduatedHint.classList.add('hidden');
+    if (graduatedHintContent) graduatedHintContent.classList.add('hidden');
+    document.getElementById('questionHintOffer').classList.remove('hidden');
+    document.getElementById('revealQuestionHintButton').classList.remove('hidden');
 
     if (this.queueIndex >= this.dailyQueue.length) {
       // 20 題全部作答完畢，直接進入結算
@@ -7484,9 +7498,25 @@ class Y2KSpellingBeeApp {
     }
 
     if (this.mode === 'collocation') {
-      this.questionHintTimeout = setTimeout(() => {
-        if (!this.questionAnswered && this.currentQuestion) this.showFirstQuestionHint();
-      }, 8000);
+      const question = this.currentQuestion;
+      const questionStartTime = this.questionStartTime;
+      const revealHintButton = () => {
+        if (
+          this.questionAnswered ||
+          this.currentQuestion !== question ||
+          this.questionStartTime !== questionStartTime
+        ) return;
+
+        const remainingMs = 25000 - (Date.now() - questionStartTime);
+        if (remainingMs > 0) {
+          this.questionHintTimeout = setTimeout(revealHintButton, remainingMs);
+          return;
+        }
+
+        this.questionHintTimeout = null;
+        document.getElementById('graduatedHintContainer').classList.remove('hidden');
+      };
+      this.questionHintTimeout = setTimeout(revealHintButton, 25000);
     }
   }
 
@@ -7507,16 +7537,17 @@ class Y2KSpellingBeeApp {
     if (this.mode !== 'collocation') this.updateWordSchedule(this.currentQuestion.word, true);
 
     const multiplier = Math.min(1 + (this.combo - 1) * 0.2, 3.0);
-    const addedScore = Math.round(basePoints * multiplier);
+    const addedScore = Math.round(basePoints * multiplier * (this.hintUsed ? 0.5 : 1));
     this.score += addedScore;
+    const hintNotice = this.hintUsed ? '（已使用提示，得分打 5 折）' : '';
 
     if (this.combo % 3 === 0 && this.combo > 1) {
       this.playSfx('combo');
       this.triggerConfetti(0.3);
-      this.showFeedback(`★ ${this.combo} COMBO 連擊！+${addedScore} PTS ★`, 'green');
+      this.showFeedback(`★ ${this.combo} COMBO 連擊！+${addedScore} PTS ★ ${hintNotice}`, 'green');
     } else {
       this.playSfx('correct');
-      this.showFeedback(`✓ 正確！+${addedScore} PTS (${this.currentQuestion.word})`, 'green');
+      this.showFeedback(`✓ 正確！+${addedScore} PTS (${this.currentQuestion.word}) ${hintNotice}`, 'green');
     }
 
     this.updateHUD();
@@ -7612,10 +7643,13 @@ class Y2KSpellingBeeApp {
   }
 
   showFirstQuestionHint() {
-    if (this.questionAnswered || !this.currentQuestion || this.mode !== 'collocation') return;
+    if (this.questionAnswered || !this.currentQuestion || this.mode !== 'collocation' || this.questionHintStage !== 0) return;
+    this.hintUsed = true;
     this.questionHintStage = 1;
     document.getElementById('graduatedHintText').textContent = this.getInitialQuestionHint(this.currentQuestion);
-    document.getElementById('graduatedHintContainer').classList.remove('hidden');
+    document.getElementById('questionHintOffer').classList.add('hidden');
+    document.getElementById('revealQuestionHintButton').classList.add('hidden');
+    document.getElementById('graduatedHintContent').classList.remove('hidden');
     document.getElementById('nextGraduatedHintButton').classList.remove('hidden');
   }
 
@@ -7686,6 +7720,8 @@ class Y2KSpellingBeeApp {
   // --- 遊戲結算與非同步回傳 Google 試算表 ---
   endGame() {
     clearInterval(this.timerInterval);
+    clearTimeout(this.questionHintTimeout);
+    this.questionHintTimeout = null;
     document.getElementById('solutionNoteModal').classList.add('hidden');
     this.playSfx('combo');
     this.triggerConfetti(2);
