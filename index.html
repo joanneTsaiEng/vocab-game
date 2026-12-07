@@ -7950,6 +7950,7 @@ class Y2KSpellingBeeApp {
       utterance.onerror = event => {
         if (event.error !== 'canceled' && event.error !== 'interrupted') {
           console.warn('單字發音失敗:', event.error);
+          this.speakWordWithAudioFallback(word);
         }
       };
 
@@ -7967,7 +7968,9 @@ class Y2KSpellingBeeApp {
     if (!word) return;
 
     if (!this.pronunciationAudio) this.pronunciationAudio = new Audio();
-    this.pronunciationAudio.src = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(word)}&type=2`;
+    this.pronunciationAudio.pause();
+    this.pronunciationAudio.src = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(word)}&type=2&_=${Date.now()}`;
+    this.pronunciationAudio.load();
     this.pronunciationAudio.onerror = () => {
       console.warn('線上發音載入失敗');
     };
